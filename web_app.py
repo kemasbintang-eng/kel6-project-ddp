@@ -84,7 +84,7 @@ def public_report(item):
         "resolved_at": item.get("resolved_at"),
         "custody_location": item.get("custody_location"),
         "custody_at": item.get("custody_at"),
-        "has_photo": bool(item.get("photo_embedding")),
+        "has_photo": bool(item.get("photo_embedding")) or photo_path(report_id(item)).is_file(),
     }
 
 
@@ -206,10 +206,12 @@ def create_item_with_photo(report: str = Form(...), photo: UploadFile = File(...
         image = prepare_photo(raw)
     except (OSError, ValueError, Image.DecompressionBombError) as error:
         raise HTTPException(status_code=422, detail="Gunakan satu foto JPG, PNG, atau WebP dengan resolusi maksimal 40 megapiksel.") from error
+    # Keep the uploaded photo even when optional ML dependencies/model weights
+    # are unavailable. Text/category/location matching remains fully usable.
     try:
         embedding = photo_embedding(image)
-    except (OSError, RuntimeError, ImportError) as error:
-        raise HTTPException(status_code=503, detail="Model foto belum siap. Coba lagi nanti atau kirim laporan tanpa foto.") from error
+    except Exception:
+        embedding = None
     return store_report(item, photo=jpeg_bytes(image), embedding=embedding)
 
 
@@ -220,7 +222,7 @@ def get_item_photo(item_id: str):
     with report_store() as items:
         report = find_report(items, item_id)
         path = photo_path(item_id)
-        if not report.get("photo_embedding") or not path.is_file():
+        if not path.is_file():
             raise HTTPException(status_code=404, detail="Foto laporan tidak ditemukan.")
     return FileResponse(path, media_type="image/jpeg", headers={"X-Content-Type-Options": "nosniff"})
 

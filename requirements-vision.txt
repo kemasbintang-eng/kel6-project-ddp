@@ -1,0 +1,5 @@
+# Optional: install only if you want DINOv2 image-embedding matching.
+-r requirements.txt
+torch>=2.6
+torchvision
+transformers>=4.49,<5

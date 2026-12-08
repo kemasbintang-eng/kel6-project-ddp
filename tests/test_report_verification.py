@@ -2,11 +2,15 @@
 
 import asyncio
 import json
+from io import BytesIO
 import tempfile
 import unittest
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
+
+from PIL import Image
+from starlette.datastructures import UploadFile
 
 import web_app
 
@@ -186,6 +190,23 @@ class ReportVerificationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(status, 200)
         self.assertTrue(reports[0].get('is_resolved'))
         self.assertIsNone(reports[0].get('resolution_reason'))
+
+    async def test_photo_upload_survives_when_optional_vision_model_is_unavailable(self):
+        image_bytes = BytesIO()
+        Image.new("RGB", (24, 24), "navy").save(image_bytes, format="PNG")
+        image_bytes.seek(0)
+        upload = UploadFile(filename="tumbler.png", file=image_bytes)
+        report = json.dumps({
+            "report_type": "LOST", "title": "Tumbler biru",
+            "category": "Botol / Tumbler", "location": "Perpustakaan",
+            "description": "Ada stiker putih", "contact": "kontak-uji",
+        })
+        with patch.object(web_app, "photo_embedding", side_effect=RuntimeError("model unavailable")):
+            saved = web_app.create_item_with_photo(report=report, photo=upload)
+        self.assertTrue(saved["has_photo"])
+        self.assertTrue(web_app.photo_path(saved["id"]).is_file())
+        stored = json.loads(self.data_file.read_text())
+        self.assertIsNone(stored[0].get("photo_embedding"))
 
     async def test_missing_report_returns_404(self):
         status, _, _ = await self.request('PATCH', '/api/items/missing/resolve', self.resolution())

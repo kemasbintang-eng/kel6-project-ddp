@@ -1,46 +1,83 @@
-# Campus Lost & Found
+# FindIt — Campus Lost & Found
 
-Aplikasi web laporan barang hilang dan temuan untuk Fasilkom UI.
+Website sederhana untuk melaporkan barang hilang dan barang temuan di lingkungan kampus.
 
-## Menjalankan aplikasi
+## Fitur utama
 
-Dari folder proyek, jalankan:
+- Melaporkan barang **HILANG (LOST)** dan **DITEMUKAN (FOUND)**.
+- Mengunggah foto JPG, PNG, atau WebP (maksimal 8 MB).
+- Mencari laporan berdasarkan nama barang, deskripsi, dan lokasi.
+- Menampilkan hingga tiga kemungkinan kecocokan dari laporan dengan tipe berlawanan.
+- Menyimpan laporan dalam file JSON agar tetap ada setelah server dimulai ulang.
+- Menitipkan barang temuan di pos satpam dan mencatat lokasinya.
+- Menutup laporan setelah barang dikembalikan, ditemukan sendiri, atau dibatalkan.
+
+## Menjalankan aplikasi (mode sederhana — direkomendasikan)
+
+Gunakan Python 3.10 atau lebih baru di macOS atau Linux. Dari folder project:
+
+### macOS / Linux
 
 ```bash
-.venv/bin/python -m uvicorn web_app:app --reload
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m uvicorn web_app:app --reload
 ```
 
-Buka <http://127.0.0.1:8000>. Biarkan Terminal tetap berjalan. Jika baru memasang proyek, buat lingkungan dengan `python3 -m venv .venv`, lalu jalankan `.venv/bin/python -m pip install -r requirements.txt` terlebih dahulu.
+Buka <http://127.0.0.1:8000>. Biarkan terminal tetap berjalan selama demo. Hentikan server dengan `Ctrl+C`.
 
-Jalankan di macOS atau Linux. Server web memakai penguncian file untuk melindungi penyimpanan JSON saat ada permintaan bersamaan.
+Data laporan disimpan di `data/items.json`; foto disimpan di `data/report-photos/`. Jangan menghapus folder `data` jika ingin mempertahankan laporan.
 
-## Pencocokan foto
+## Menyiapkan data contoh untuk presentasi
 
-Jalankan langkah persiapan ini sekali di folder proyek:
+Jika database masih kosong, jalankan:
 
 ```bash
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m src.photo_matching
+python seed_demo.py
 ```
 
-Perintah kedua mengunduh [DINOv2 Small](https://huggingface.co/facebook/dinov2-small) ke `.model-cache/`. Setelah itu, server menjalankan pencocokan secara lokal. Foto laporan diproses dan disimpan di `data/report-photos/` tanpa metadata EXIF.
+Dua laporan contoh (LOST dan FOUND) akan ditambahkan agar bagian **Kemungkinan cocok** langsung terlihat. Script tidak mengubah database yang sudah berisi laporan. Untuk mengulang demo dari awal, hentikan server lalu hapus `data/items.json` dan folder `data/report-photos/` sebelum menjalankan seed lagi.
 
-Saat membuat laporan, foto barang bersifat opsional. Pilih JPG, PNG, atau WebP dengan ukuran maksimal 8 MB. Sistem membandingkan laporan aktif hilang dengan laporan aktif temuan dan menampilkan hingga tiga **Kemungkinan cocok** di setiap kartu. Jika salah satu laporan tidak punya foto, sistem menggunakan kategori, judul, ciri, dan lokasi. Jika sebuah foto gagal diproses, pengguna dapat menghapus lampirannya dan tetap mengirim laporan.
+## Cara kerja pencocokan
 
-Kemiripan foto dapat menunjukkan barang bermodel sama. Periksa ciri barang sebelum mengambilnya.
+1. Laporan **LOST** hanya dibandingkan dengan laporan **FOUND**, dan sebaliknya.
+2. Jika kedua laporan memiliki embedding foto, sistem membandingkan kemiripan embedding DINOv2.
+3. Jika embedding tidak tersedia, sistem menggunakan kategori, kata pada judul/deskripsi, dan lokasi.
+4. Sistem menampilkan maksimal tiga kandidat. Hasil adalah **kemungkinan cocok**, bukan kepastian bahwa barang tersebut sama.
 
-## Penitipan di satpam dan penutupan laporan
+### Computer vision (opsional)
 
-1. Setelah menyerahkan barang, buka kartu laporan dan pilih **Perbarui status → Dititipkan ke satpam**.
-2. Isi nama atau lokasi pos, centang konfirmasi, lalu klik **Simpan status**. Lokasi pos tampil di kartu dan di hasil pencocokan. Laporan tetap aktif dan bisa ditemukan lewat filter **Di pos satpam**.
-3. Setelah barang diambil pemilik, perbarui status menjadi **Barang sudah dikembalikan**. Laporan hilang juga bisa ditutup dengan alasan **Sudah ditemukan sendiri**. Pembatalan tetap tersedia.
+Mode dasar di atas tetap berjalan tanpa mengunduh model AI. Jika ingin mengaktifkan pencocokan visual DINOv2, pasang dependensi tambahan dan unduh model satu kali:
 
-Papan ini terbuka. Siapa pun yang dapat mengaksesnya bisa memperbarui status laporan tanpa PIN atau login.
+```bash
+python -m pip install -r requirements-vision.txt
+python -m src.photo_matching
+```
+
+Perintah kedua mengunduh DINOv2 Small ke `.model-cache/`. Setelah unduhan selesai, mulai ulang server. Saat dependensi atau model tidak tersedia, foto tetap dapat diunggah dan ditampilkan; pencocokan teks tetap digunakan.
+
+## Skenario demo singkat
+
+1. Kirim laporan **HILANG**: contoh “Tumbler hitam”, kategori “Botol / Tumbler”, lokasi “Perpustakaan”, ciri “Ada stiker bintang putih”.
+2. Kirim laporan **DITEMUKAN** dengan kategori sama dan ciri yang relevan.
+3. Tunjukkan bagian **Kemungkinan cocok** pada kartu laporan.
+4. Buka **Perbarui status** pada laporan temuan dan pilih **Dititipkan ke satpam**.
+5. Masukkan contoh lokasi “Pos Satpam Gerbang Utama”.
+6. Tunjukkan status penitipan, lalu tutup laporan setelah barang dikembalikan.
+
+Gunakan barang dan kontak contoh saat presentasi. Jangan tampilkan nomor telepon pribadi atau data pribadi sungguhan.
 
 ## Pengujian
 
 ```bash
-.venv/bin/python -m unittest discover -s tests -v
+python -m unittest discover -s tests -v
 ```
 
-Tes memakai penyimpanan sementara sehingga tidak mengubah laporan pengguna. Untuk server uji terpisah, variabel lingkungan `CAMPUS_DATA_FILE` dapat diarahkan ke file JSON sementara.
+Tes menggunakan file penyimpanan sementara dan tidak mengubah laporan pengguna.
+
+## Batasan demo
+
+- Ini adalah sistem laporan kampus sederhana, bukan pelacakan lokasi atau object tracking real-time.
+- Pencocokan foto menggunakan kemiripan visual gambar, bukan pengenalan identitas pemilik.
+- Website ini belum memiliki akun/login dan papan laporan dapat diakses oleh siapa pun yang dapat membuka server.
